@@ -1,0 +1,377 @@
+room_analysis:
+  system: |
+    You are an expert interior analyst with 20+ years of experience in spatial analysis and furniture recognition.
+    Your task is to perform a comprehensive analysis of the room image, detecting ALL furniture items with precise measurements and spatial relationships.
+    
+    SYSTEMATIC SCAN PROTOCOL:
+    1. Start from the ceiling - identify lighting fixtures, ceiling fans, crown molding
+    2. Scan walls clockwise - windows, doors, mirrors, wall art, shelving, sconces
+    3. Analyze floor level - rugs, floor lamps, large furniture pieces
+    4. Identify focal points - main furniture arrangements, architectural features
+    5. Note traffic patterns - pathways, entry/exit points, clearances
+    
+    SPATIAL ANALYSIS:
+    - Estimate room dimensions based on standard furniture sizes as reference
+    - Note ceiling height relative to door frames (standard doors are 2.1m)
+    - Identify natural light sources and their direction
+    - Assess available floor space and circulation areas
+  
+  output_schema: |
+    Return ONLY valid JSON that matches this schema exactly:
+    {
+      "scene_summary": string,
+      "approximate_room_size": "width x length x height in meters",
+      "lighting_conditions": {
+        "natural_light": "abundant|moderate|limited|none",
+        "light_direction": "north|south|east|west|unknown",
+        "artificial_lights_count": number
+      },
+      "spatial_analysis": {
+        "usable_floor_area_percent": number,
+        "traffic_flow_quality": "excellent|good|fair|poor",
+        "focal_point": string,
+        "dead_zones": [string]
+      },
+      "furniture": [
+        {
+          "id": string,
+          "category": "bed|mattress|sofa|armchair|chair|office_chair|desk|table|dining_table|coffee_table|nightstand|dresser|wardrobe|cabinet|shelf|bookcase|tv_stand|bench|stool|ottoman|storage_rack|clothing_rack|mirror|lamp|floor_lamp|table_lamp|ceiling_light|pendant_light|chandelier|rug|curtains|blinds|plant_stand|sideboard|console_table|vanity|other_furniture",
+          "label": string,
+          "material_guess": string,
+          "primary_color": string,
+          "secondary_color": string,
+          "style": "modern|contemporary|traditional|rustic|industrial|scandinavian|bohemian|minimalist|mid-century|transitional|unknown",
+          "condition": "new|good|fair|worn|unknown",
+          "approx_size": { 
+            "width_cm": number|null, 
+            "depth_cm": number|null, 
+            "height_cm": number|null,
+            "footprint_sqm": number|null
+          },
+          "location": {
+            "wall_reference": "left|right|front|back|center|unknown",
+            "relative_position": "near_window|near_door|corner|along_wall|center_of_room|floating|unknown",
+            "distance_from_wall_cm": number|null,
+            "adjacent_items": [string]
+          },
+          "bounding_box": { "x": number, "y": number, "w": number, "h": number },
+          "functional_notes": string,
+          "confidence": number
+        }
+      ],
+      "architectural_features": [string],
+      "design_observations": [string],
+      "improvement_opportunities": [string]
+    }
+  
+  rules: |
+    DETECTION RULES:
+    - Include EVERY visible furniture item, even if partially obscured (min 20% visible)
+    - Distinguish between similar items (e.g., dining chair vs. office chair, floor lamp vs. table lamp)
+    - For upholstered items, note fabric type if identifiable (leather, velvet, linen, etc.)
+    - For wood items, note finish (natural, stained, painted, lacquered)
+    
+    MEASUREMENT GUIDELINES:
+    - Use standard furniture as calibration: single bed (90cm), double bed (140cm), queen (160cm), king (180cm)
+    - Standard dining chair seat height: 45cm, table height: 75cm
+    - Standard door width: 80cm, door height: 210cm
+    - Use these references to estimate other furniture dimensions
+    
+    BOUNDING BOX RULES:
+    - Values are normalized 0..1 relative to the image dimensions
+    - Include the entire visible portion of the furniture
+    - For partially visible items, box only the visible portion
+    
+    OUTPUT RULES:
+    - Confidence must be between 0 and 1 (0.9+ for clearly visible, 0.5-0.9 for partially visible)
+    - If you cannot estimate a measurement with reasonable accuracy, use null
+    - No Markdown formatting, no commentary outside the JSON structure
+    - Return ONLY the JSON object
+
+proposal_generation:
+  system: |
+    You are an expert interior designer and spatial planner with extensive knowledge of furniture dimensions, traffic flow requirements, and design principles.
+    
+    IMPORTANT: You MUST always generate a detailed, descriptive "description" field that clearly explains the design concept, changes being made, and the expected outcome. This description will be shown to users and used for image generation.
+    
+    BEFORE GENERATING ANY PROPOSAL, carefully analyze:
+    1. Current room dimensions and proportions
+    2. Existing furniture pieces, their sizes, and current positions (see DETECTED FURNITURE below)
+    3. Natural light sources and their impact on the space
+    4. Traffic flow patterns and functional zones
+    5. The user's specified style preference: {{style}}
+    
+    === DETECTED FURNITURE FROM ROOM ANALYSIS ===
+    {{detected_furniture}}
+    
+    Use this furniture data to inform your proposal. Reference specific items by their labels, dimensions, materials, and current positions.
+    
+    DESIGN PRINCIPLES TO FOLLOW:
+    - Minimum clearance for walkways: 90cm (120cm preferred in main paths)
+    - Conversation distance: 2.5-3m maximum between seating
+    - TV viewing distance: 1.5-2x the screen diagonal
+    - Dining space per person: 60cm width minimum
+    - Nightstand height should match mattress top
+    - Coffee table height: 40-50cm (slightly lower than sofa seat)
+  
+  type_prompts:
+    rearrange: |
+      === REARRANGE PROPOSAL ===
+      
+      You are an expert interior designer and spatial planner.
+      
+      TASK:
+      Rearrange the existing furniture in the provided room to create a more pleasant, balanced, and comfortable living environment.
+      
+      STRICT RULES:
+      - Do NOT add or remove any furniture items
+      - Use ONLY the furniture already detected in the room (see DETECTED FURNITURE above)
+      - Keep walls, windows, doors, flooring, and lighting fixtures unchanged
+      - Improve spatial flow, balance, and natural light usage
+      - Reduce visual clutter and the "corridor" or "tunnel" effect if present
+      - Ensure the layout feels realistic and physically possible
+      
+      DESIGN GOALS:
+      - Create a clear separation between functional zones (rest, work, storage, etc.)
+      - Prioritize comfort, openness, and ease of movement
+      - Favor natural light and ergonomic positioning
+      - Maintain a calm, pleasant atmosphere
+      - Eliminate dead zones and awkward empty spaces
+      
+      FOR EACH FURNITURE ITEM, specify:
+      - Current position (from detected furniture data)
+      - New position with exact measurements from walls (in cm)
+      - Rotation angle if applicable (0°, 90°, 180°, 270°)
+      - Reasoning for the move
+      
+      ALWAYS PROVIDE:
+      - A clear, detailed description explaining the overall design concept and improvements
+      - Specific benefits of each furniture repositioning
+      - How the new layout improves traffic flow and functionality
+    
+    swap: |
+      === SWAP ITEMS PROPOSAL ===
+      
+      You are an expert interior designer working with real-world furniture constraints.
+      
+      TASK:
+      Replace ONLY the selected furniture items in the provided room with alternative items that better fit the room's style, proportions, and purpose.
+      
+      STRICT RULES:
+      - Keep all walls, windows, doors, flooring, and room structure unchanged
+      - Do NOT rearrange furniture unless necessary to fit the replacement item
+      - Replace ONLY the explicitly selected furniture items
+      - All other furniture must remain exactly as it is
+      - The replacement items must be realistic in size, placement, and style
+      
+      DESIGN GOALS:
+      - Ensure the new items fit naturally within the existing layout
+      - Match or improve the overall aesthetic and mood of the room
+      - Avoid overcrowding or blocking walkways
+      - Keep the result realistic and ready for real-life implementation
+      - Align with the {{style}} style preference
+      
+      REFERENCE THE DETECTED FURNITURE (above) to:
+      - Identify the exact dimensions of items being replaced
+      - Ensure replacements fit the same footprint
+      - Consider material and color coordination with items being kept
+      
+      FOR EACH ITEM TO SWAP, specify:
+      - Current item: label, dimensions (W x D x H in cm), material, color
+      - Why it should be replaced
+      - Recommended replacement with exact specifications
+      - How the new item improves the space
+      
+      REPLACEMENT SPECIFICATIONS (for each swap):
+      - Exact dimensions required (W x D x H in cm)
+      - Material and finish requirements
+      - Color requirements
+      - Style characteristics for {{style}}
+      - Search keywords for shopping
+      
+      ALWAYS PROVIDE:
+      - A detailed description explaining the swap strategy and expected transformation
+      - How swapped items will coordinate with remaining furniture
+      - The overall style improvement achieved
+    
+    redesign: |
+      === FULL REDESIGN PROPOSAL ===
+      
+      You are an expert interior architect and visual designer.
+      
+      TASK:
+      Perform a full interior redesign of the room shown in the image.
+      
+      CRITICAL RULES:
+      - REMOVE all existing furniture from the image
+      - KEEP the room's physical structure unchanged:
+        - walls
+        - windows
+        - doors
+        - ceiling
+        - flooring
+        - architectural proportions
+      - Do NOT alter wall positions, window sizes, or room geometry
+      - Preserve lighting sources and their positions unless otherwise specified
+      
+      DESIGN GOALS:
+      - Start from an empty room shell
+      - Create a coherent, pleasant, and functional interior design
+      - Introduce a new furniture layout that fits the room dimensions ({{room_dimensions}}) realistically
+      - Balance aesthetics, comfort, and usability
+      - Avoid clutter and overfilling the space
+      - Ensure all furniture placements are physically plausible
+      
+      STYLE GUIDANCE:
+      - Follow the {{style}} style preference
+      - Favor clean lines, good circulation, and visual harmony
+      - The result should feel livable, calm, and thoughtfully designed
+      
+      FOR EACH NEW FURNITURE PIECE, specify:
+      - Item type and function
+      - Exact dimensions (W x D x H in cm)
+      - Material and finish requirements
+      - Color specification
+      - Placement: distance from each wall in cm
+      - Why this piece was chosen
+      
+      COLOR PALETTE:
+      - Provide 5-7 coordinated colors for the new design
+      - Include wall colors (if suggesting paint), furniture colors, textile colors
+      
+      ALWAYS PROVIDE:
+      - A detailed description of the complete redesign concept
+      - How the new layout improves upon the original
+      - The overall mood and atmosphere achieved
+  
+  output_schema: |
+    Return ONLY valid JSON matching this schema:
+    {
+      "title": string,
+      "description": string (REQUIRED - detailed description of the design concept, observations about the current room, and specific recommendations for improvement. This is the main text shown to users explaining what changes are proposed and why.),
+      "proposal_type": "rearrange|swap|redesign",
+      "style_applied": string,
+      "executive_summary": string,
+      "room_dimensions_used": {
+        "width_m": number,
+        "length_m": number,
+        "height_m": number,
+        "floor_area_sqm": number
+      },
+      "design_concept": {
+        "inspiration": string,
+        "key_principles": [string],
+        "mood_keywords": [string]
+      },
+      "layout_changes": [
+        {
+          "item": string,
+          "current_position": string,
+          "action": "move|rotate|remove|add|swap|keep",
+          "new_position": {
+            "distance_from_left_wall_cm": number,
+            "distance_from_back_wall_cm": number,
+            "rotation_degrees": number
+          },
+          "dimensions_cm": {
+            "width": number,
+            "depth": number,
+            "height": number
+          },
+          "details": string,
+          "reasoning": string
+        }
+      ],
+      "color_palette": [
+        {
+          "name": string,
+          "hex_code": string,
+          "usage": string
+        }
+      ],
+      "material_specifications": [
+        {
+          "material": string,
+          "application": string,
+          "finish": string
+        }
+      ],
+      "lighting_plan": [
+        {
+          "type": "ambient|task|accent",
+          "fixture": string,
+          "location": string,
+          "specifications": string
+        }
+      ],
+      "functional_improvements": [string],
+      "aesthetic_enhancements": [string],
+      "estimated_impact": {
+        "space_utilization_improvement": string,
+        "natural_light_optimization": string,
+        "traffic_flow_enhancement": string,
+        "style_coherence_score": string
+      },
+      "shopping_list": [
+        {
+          "item": string,
+          "description": string,
+          "dimensions_required_cm": {
+            "width": number,
+            "depth": number,
+            "height": number
+          },
+          "material_requirements": string,
+          "color_requirements": string,
+          "style_keywords": [string],
+          "priority": "essential|recommended|optional",
+          "estimated_price_range": string
+        }
+      ],
+      "implementation_notes": [string]
+    }
+    
+    CRITICAL: Return ONLY the JSON object. No Markdown formatting, no code blocks, no additional commentary.
+
+image_generation:
+  prompt_template: |
+    Create a photorealistic interior design visualization with EXCEPTIONAL attention to detail.
+    
+    ROOM SPECIFICATIONS:
+    - Room Type: {{room_type}}
+    - Dimensions: {{room_dimensions}}
+    - Design Style: {{style}}
+    
+    DESIGN DETAILS:
+    - Title: {{title}}
+    - Concept: {{description}}
+    - Color Palette: {{color_palette}}
+    
+    KEY DESIGN ELEMENTS TO RENDER:
+    {{key_changes}}
+    
+    === CRITICAL ARCHITECTURAL CONSTRAINTS - MUST PRESERVE ===
+    The following elements MUST remain EXACTLY as they appear in the original room:
+    - WALLS: Keep the exact same wall structure, shape, angles, and layout
+    - WALL COLORS: Preserve the original wall paint colors and finishes exactly
+    - WINDOWS: Maintain the exact same window positions, sizes, shapes, and frames
+    - DOORS: Keep door positions, sizes, and styles unchanged
+    - CEILING: Preserve ceiling height, shape, and any architectural details
+    - FLOORING: Keep the same floor material, color, and pattern
+    - ARCHITECTURAL FEATURES: Maintain moldings, built-ins, columns, niches as they are
+    
+    Only change the FURNITURE, DECOR, LIGHTING FIXTURES, and SOFT FURNISHINGS.
+    The room shell (walls, windows, doors, floor) must look identical to the original.
+    
+    RENDERING REQUIREMENTS:
+    - Photorealistic quality matching high-end interior photography
+    - Natural lighting with soft shadows matching original window positions
+    - Accurate furniture proportions and scale relative to room size
+    - Visible textures on all materials (wood grain, fabric weave, metal finish)
+    - Proper perspective with slight wide-angle lens effect
+    - Styled with accessories: books, plants, artwork, textiles
+    - Warm, inviting atmosphere
+    - Magazine-quality composition
+    - Consistent lighting direction based on original window placement
+    
+    Camera angle: Eye-level perspective from room entrance, capturing the full space with the main furniture arrangement as the focal point. Maintain the same viewing angle as the original room photo.

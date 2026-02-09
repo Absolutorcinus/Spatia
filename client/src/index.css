@@ -1,0 +1,87 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-body: 'Inter', sans-serif;
+  --font-display: 'Outfit', sans-serif;
+
+  /* Sophisticated Neutral Palette with Teal Accent */
+  --background: 210 20% 98%;
+  --foreground: 220 20% 10%;
+  
+  --primary: 175 45% 45%;
+  --primary-foreground: 0 0% 100%;
+  
+  --secondary: 220 15% 94%;
+  --secondary-foreground: 220 20% 10%;
+  
+  --muted: 220 15% 94%;
+  --muted-foreground: 220 10% 45%;
+  
+  --accent: 35 90% 60%;
+  --accent-foreground: 0 0% 100%;
+  
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 98%;
+
+  --border: 220 15% 90%;
+  --input: 220 15% 90%;
+  --ring: 175 45% 45%;
+  
+  --card: 0 0% 100%;
+  --card-foreground: 220 20% 10%;
+
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: 220 25% 10%;
+  --foreground: 210 20% 98%;
+  
+  --primary: 175 45% 55%;
+  --primary-foreground: 220 25% 10%;
+  
+  --secondary: 217 19% 27%;
+  --secondary-foreground: 210 20% 98%;
+  
+  --muted: 217 19% 20%;
+  --muted-foreground: 215 20% 65%;
+  
+  --accent: 35 90% 60%;
+  --accent-foreground: 220 25% 10%;
+  
+  --destructive: 0 62% 30%;
+  --destructive-foreground: 210 20% 98%;
+  
+  --border: 217 19% 20%;
+  --input: 217 19% 20%;
+  --ring: 175 45% 55%;
+  
+  --card: 220 25% 12%;
+  --card-foreground: 210 20% 98%;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/20;
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    @apply tracking-tight font-semibold text-foreground;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  
+  .glass-card {
+    @apply bg-white/80 dark:bg-black/50 backdrop-blur-md border border-white/20 shadow-lg;
+  }
+}
